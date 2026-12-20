@@ -1,0 +1,17 @@
+{
+  "name": "@parikshahub/simulators",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "start:payment": "node dist/payment-gateway.js",
+    "start:sms": "node dist/sms-vendor.js",
+    "start:whatsapp": "node dist/whatsapp-vendor.js",
+    "start:hub": "node dist/scanning-hub.js",
+    "start:dept": "node dist/department-endpoint.js"
+  },
+  "dependencies": {
+    "@parikshahub/shared": "*",
+    "express": "^4.21.2"
+  }
+}

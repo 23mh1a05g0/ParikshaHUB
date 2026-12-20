@@ -1,0 +1,24 @@
+{
+  "name": "@parikshahub/services",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "start:gateway": "node dist/api-gateway.js",
+    "start:identity": "node dist/identity.js",
+    "start:payments": "node dist/payments.js",
+    "start:allocation": "node dist/allocation.js",
+    "start:admitcard": "node dist/admitcard.js",
+    "start:scanning": "node dist/scanning.js",
+    "start:scoring": "node dist/scoring.js",
+    "start:results": "node dist/results.js",
+    "start:notifications": "node dist/notifications.js",
+    "start:dept-gateway": "node dist/department-gateway.js"
+  },
+  "dependencies": {
+    "@parikshahub/domain": "*",
+    "@parikshahub/shared": "*",
+    "express": "^4.21.2",
+    "zod": "^3.24.1"
+  }
+}

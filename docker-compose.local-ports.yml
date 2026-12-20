@@ -1,0 +1,15 @@
+# Alternate host port bindings so ParikshaHub can run cleanly alongside
+# existing local containers using host ports 3000, 5432, and 6379.
+# Internal Docker network service names & ports remain unchanged.
+services:
+  postgres:
+    ports: !override
+      - "5433:5432"
+
+  redis:
+    ports: !override
+      - "6380:6379"
+
+  api-gateway:
+    ports: !override
+      - "3100:3000"

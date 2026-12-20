@@ -1,0 +1,224 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pariksha
+      POSTGRES_PASSWORD: pariksha_dev
+      POSTGRES_DB: parikshahub
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pariksha -d parikshahub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin_dev
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  sim-payment:
+    build: .
+    command: ["node", "simulators/dist/payment-gateway.js"]
+    environment: { PORT: "4001" }
+    ports: ["4001:4001"]
+
+  sim-sms:
+    build: .
+    command: ["node", "simulators/dist/sms-vendor.js"]
+    environment: { PORT: "4002", SMS_RATE_LIMIT_PER_SEC: "100" }
+    ports: ["4002:4002"]
+
+  sim-whatsapp:
+    build: .
+    command: ["node", "simulators/dist/whatsapp-vendor.js"]
+    environment: { PORT: "4003" }
+    ports: ["4003:4003"]
+
+  sim-scanning-hub:
+    build: .
+    command: ["node", "simulators/dist/scanning-hub.js"]
+    environment: { PORT: "4004" }
+    ports: ["4004:4004"]
+
+  sim-department:
+    build: .
+    command: ["node", "simulators/dist/department-endpoint.js"]
+    environment: { PORT: "4005" }
+    ports: ["4005:4005"]
+
+  identity:
+    build: .
+    command: ["node", "services/dist/identity.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3001"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3001:3001"]
+
+  payments:
+    build: .
+    command: ["node", "services/dist/payments.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3002"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      SIM_PAYMENT_URL: http://sim-payment:4001
+      PAYMENTS_URL: http://payments:3002
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3002:3002"]
+
+  allocation:
+    build: .
+    command: ["node", "services/dist/allocation.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3003"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3003:3003"]
+
+  admitcard:
+    build: .
+    command: ["node", "services/dist/admitcard.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3004"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3004:3004"]
+
+  scanning:
+    build: .
+    command: ["node", "services/dist/scanning.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3005"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3005:3005"]
+
+  scoring:
+    build: .
+    command: ["node", "services/dist/scoring.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3006"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3006:3006"]
+
+  results:
+    build: .
+    command: ["node", "services/dist/results.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3007"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3007:3007"]
+
+  notifications:
+    build: .
+    command: ["node", "services/dist/notifications.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3008"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      SIM_SMS_URL: http://sim-sms:4002
+      SIM_WHATSAPP_URL: http://sim-whatsapp:4003
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3008:3008"]
+
+  department-gateway:
+    build: .
+    command: ["node", "services/dist/department-gateway.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3009"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      SIM_DEPT_URL: http://sim-department:4005
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3009:3009"]
+
+  api-gateway:
+    build: .
+    command: ["node", "services/dist/api-gateway.js"]
+    env_file: .env.example
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      IDENTITY_URL: http://identity:3001
+      PAYMENTS_URL: http://payments:3002
+      ALLOCATION_URL: http://allocation:3003
+      ADMITCARD_URL: http://admitcard:3004
+      SCANNING_URL: http://scanning:3005
+      SCORING_URL: http://scoring:3006
+      RESULTS_URL: http://results:3007
+      NOTIFICATIONS_URL: http://notifications:3008
+      DEPT_GATEWAY_URL: http://department-gateway:3009
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["3000:3000"]
+
+  worker-admitcard:
+    build: .
+    command: ["node", "workers/dist/admitcard-worker.js"]
+    env_file: .env.example
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+
+  worker-scoring:
+    build: .
+    command: ["node", "workers/dist/scoring-worker.js"]
+    env_file: .env.example
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_dev@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+
+  web:
+    build: ./apps/web
+    depends_on:
+      - api-gateway
+    ports: ["5173:80"]
+
+volumes:
+  pgdata:
+  miniodata:

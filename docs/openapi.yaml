@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: ParikshaHub API
+  version: 0.1.0
+  description: Public, BFF, and Department endpoints for the Saptagiri State Recruitment Board exam platform.
+servers:
+  - url: http://localhost:3000
+    description: API Gateway / BFF
+paths:
+  /api/auth/login:
+    post:
+      summary: Authenticate and receive HS256 JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: JWT token and user profile }
+        '401': { description: Invalid credentials }
+  /api/admitcard/verify:
+    get:
+      summary: Public QR verification (no personal data returned)
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Card validity status (VALID/REPLACED/WITHDRAWN), version, centreId, shift }
+        '400': { description: Invalid signature }
+  /api/results/{candidateId}:
+    get:
+      summary: Ownership-protected candidate result lookup (served from read model + Redis)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Published result with revision number, marks, rank, and change reason }
+        '403': { description: Cross-candidate access denied (Invariant 10) }
+        '404': { description: Not published yet or result not found }
+  /api/traces/{traceId}:
+    get:
+      summary: Query event_bus.event_log by traceId or correlationId
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: traceId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Chronological list of correlated events across services }
+  /api/status:
+    get:
+      summary: Aggregated service health summary
+      responses:
+        '200': { description: Health state of gateway and downstream services }
+  /feeds/{deptId}:
+    get:
+      summary: Department catch-up pull feed (port 3009)
+      parameters:
+        - name: deptId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: afterSeq
+          in: query
+          required: false
+          schema: { type: integer, default: 0 }
+      responses:
+        '200': { description: Ordered selection/revision events with monotonic sequence numbers }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

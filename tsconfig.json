@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/shared" },
+    { "path": "packages/domain" },
+    { "path": "simulators" },
+    { "path": "services" },
+    { "path": "workers" },
+    { "path": "runner" }
+  ]
+}

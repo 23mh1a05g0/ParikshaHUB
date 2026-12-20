@@ -1,0 +1,12 @@
+{
+  "name": "@parikshahub/runner",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@parikshahub/domain": "*",
+    "@parikshahub/shared": "*"
+  }
+}
